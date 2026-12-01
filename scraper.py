@@ -22,7 +22,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 comando_f1_pendente = None
-
+url_troca_pendente = None
+driver_lock = threading.Lock()
 # ==============================================================================
 # CONFIGURAÇÃO DO LINK DA PARTIDA E TORNEIO
 # ==============================================================================
@@ -265,6 +266,9 @@ def cachear_todas_imagens(driver_instance, dados_lista):
 # ==============================================================================
 # 1. SERVIDOR HTTP AUTOMÁTICO (Porta 8000)
 # ==============================================================================
+# ==============================================================================
+# 1. SERVIDOR HTTP AUTOMÁTICO (Porta 8000)
+# ==============================================================================
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format, *args): pass
 
@@ -309,6 +313,44 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(json.dumps({"video_url": video_url}).encode("utf-8"))
             return
 
+        # --- NOVA ROTA GET: LISTA TODOS OS JOGOS PARA O HUB ---
+        if self.path.startswith("/api/jogos"):
+            jogos = listar_todos_jogos_hub()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(json.dumps(jogos, ensure_ascii=False).encode("utf-8"))
+            return
+        super().do_GET()
+
+    def do_POST(self):
+        global url_troca_pendente, comando_f1_pendente
+        content_length = int(self.headers.get('Content-Length', 0))
+        body = self.rfile.read(content_length).decode('utf-8') if content_length > 0 else ""
+
+        # Rota da F1 já usada pelo seu script.js
+        if self.path == "/trocar_sessao_f1":
+            comando_f1_pendente = body.strip()
+            self.send_response(200)
+            self.end_headers()
+            return
+
+        # --- NOVA ROTA POST: RECEBE O CLIQUE DO HUB E TROCA O JOGO ---
+        if self.path == "/api/trocar_jogo":
+            try:
+                payload = json.loads(body)
+                nova_url = payload.get("url", "").strip()
+                if nova_url:
+                    url_troca_pendente = nova_url
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(json.dumps({"ok": True}).encode("utf-8"))
+            except Exception:
+                self.send_response(400)
+                self.end_headers()
+            return
+        
         super().do_GET()
             
 class QuietServer(socketserver.TCPServer):
@@ -325,20 +367,23 @@ threading.Thread(target=iniciar_servidor, daemon=True).start()
 
 # ==============================================================================
 # 2. CONEXÃO COM O CHROME
+
 # ==============================================================================
 if os.name == "nt":
-    os.system("title Placar Aldo Luiz - Versão 1.0.0")
+    os.system("title Placar Aldo Luiz - Versão 2.0.0")
     
 print("=" * 60)
-print("  PLACAR ALDO LUIZ - VERSÃO 1.0.0")
+print("  PLACAR ALDO LUIZ - VERSÃO 2.0.0")
 print("=" * 60)
 print("-> Link no PC e OBS: http://localhost:8000/placar.html")
+print("-> Hub de Jogos (PC): http://localhost:8000/hub.html")
 try:
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.connect(("8.8.8.8", 80))
     ip_local = s.getsockname()[0]
     s.close()
     print(f"-> Link no Celular: http://{ip_local}:8000/placar.html")
+    print(f"-> Hub no Celular:  http://{ip_local}:8000/hub.html")
 except Exception:
     pass
 
@@ -1587,9 +1632,27 @@ def atualizar_placar():
         return "f1"
     
     m_id = re.search(r'id:(\d+)', url_atual)
-    if not m_id: return "futebol"
+    match_id = m_id.group(1) if m_id else ""
+
+    # Se não houver #id: na URL, extrai o customId (ex: Xdbsneb) e consulta a API do Sofascore
+    if not match_id and "sofascore" in url_atual:
+        m_custom = re.search(r'/match/[^/]+/([a-zA-Z0-9]+)', url_bruta)
+        if m_custom:
+            custom_id = m_custom.group(1)
+            try:
+                match_id = driver.execute_async_script("""
+                    const done = arguments[arguments.length - 1];
+                    fetch(`/api/v1/event/custom-id/${arguments[0]}`)
+                        .then(r => r.ok ? r.json() : {})
+                        .then(d => done(d?.event?.id ? String(d.event.id) : ""))
+                        .catch(() => done(""));
+                """, custom_id)
+            except Exception:
+                pass
+
+    if not match_id:
+        return "futebol"
     
-    match_id = m_id.group(1)
     esporte = "basquete" if "basketball" in url_atual or "basquete" in url_atual else "futebol"
 
     script_api_partida = r"""
@@ -2365,21 +2428,99 @@ def atualizar_placar():
         
     return esporte
 
+aba_hub_handle = None
+
+def listar_todos_jogos_hub():
+    if not driver:
+        return []
+
+    script_hub = """
+    const done = arguments[arguments.length - 1];
+    async function buscarHub() {
+        let lista = [];
+        try {
+            let [rFutLive, rBasqLive, rNfl] = await Promise.all([
+                fetch('https://www.sofascore.com/api/v1/sport/football/events/live').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+                fetch('https://www.sofascore.com/api/v1/sport/basketball/events/live').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+                fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard').then(r => r.ok ? r.json() : {}).catch(() => ({}))
+            ]);
+
+            let vistos = new Set();
+            const addSofa = (ev, esporte) => {
+                if (!ev || !ev.id || vistos.has(ev.id)) return;
+                vistos.add(ev.id);
+                let id1 = ev.homeTeam?.id || '';
+                let id2 = ev.awayTeam?.id || '';
+                let pathSport = (esporte === 'basquete') ? 'basketball' : 'football';
+
+                lista.push({
+                    esporte: esporte,
+                    torneio: ev.tournament?.name || '',
+                    time1: ev.homeTeam?.shortName || ev.homeTeam?.name || '',
+                    logo1: id1 ? `https://api.sofascore.app/api/v1/team/${id1}/image` : '',
+                    placar1: ev.homeScore?.display ?? ev.homeScore?.current ?? '0',
+                    time2: ev.awayTeam?.shortName || ev.awayTeam?.name || '',
+                    logo2: id2 ? `https://api.sofascore.app/api/v1/team/${id2}/image` : '',
+                    placar2: ev.awayScore?.display ?? ev.awayScore?.current ?? '0',
+                    status: ev.status?.description || 'AO VIVO',
+                    url: `https://www.sofascore.com/pt/${pathSport}/match/${ev.slug}/${ev.customId}#id:${ev.id}`
+                });
+            };
+
+            (rFutLive.events || []).forEach(e => addSofa(e, 'futebol'));
+            (rBasqLive.events || []).forEach(e => addSofa(e, 'basquete'));
+
+            // NFL via ESPN (filtra apenas os que estão em andamento)
+            (rNfl.events || []).forEach(ev => {
+                let comp = ev.competitions?.[0];
+                if (!comp || comp.status?.type?.state !== 'in') return;
+                let home = comp.competitors?.find(c => c.homeAway === 'home') || {};
+                let away = comp.competitors?.find(c => c.homeAway === 'away') || {};
+                lista.push({
+                    esporte: 'nfl',
+                    torneio: 'NFL',
+                    time1: away.team?.shortDisplayName || '',
+                    logo1: away.team?.logo || '',
+                    placar1: away.score || '0',
+                    time2: home.team?.shortDisplayName || '',
+                    logo2: home.team?.logo || '',
+                    placar2: home.score || '0',
+                    status: comp.status?.type?.detail || 'AO VIVO',
+                    url: `https://www.espn.com/nfl/game/_/gameId/${ev.id}`
+                });
+            });
+        } catch(e) {}
+        return lista;
+    }
+    buscarHub().then(res => done(res)).catch(() => done([]));
+    """
+    try:
+        return driver.execute_async_script(script_hub)
+    except Exception:
+        return []
+
 # LOOP PRINCIPAL
 contador_ciclos = 0
 try:
     while True:
-        esp = atualizar_placar()
+        with driver_lock:
+            if url_troca_pendente:
+                alvo_url = url_troca_pendente
+                url_troca_pendente = None
+                print(f"[HUB] Trocando partida para: {alvo_url}")
+                driver.get(alvo_url)
+                time.sleep(2)
+
+            esp = atualizar_placar()
+            
         contador_ciclos += 1
         
         if contador_ciclos % 10 == 0:
             gc.collect()
 
-        # Espera até 1.5s, mas acorda imediatamente se você clicar em qualquer botão
         for _ in range(15):
-            if comando_f1_pendente:
+            if comando_f1_pendente or url_troca_pendente:
                 break
             time.sleep(0.1)
-            
 except KeyboardInterrupt:
     print("\nEncerrando leitura do placar...")

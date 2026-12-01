@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hub Ao Vivo - Placar Live</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            background: #080c18;
+            color: #fff;
+            font-family: 'Montserrat', Arial, sans-serif;
+            margin: 0;
+            padding: 16px;
+        }
+        .container { max-width: 960px; margin: 0 auto; }
+
+        .topo-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .topo-bar h2 { margin: 0; font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
+        .dot-live {
+            width: 10px; height: 10px; background: #ef4444; border-radius: 50%;
+            display: inline-block; box-shadow: 0 0 8px #ef4444;
+        }
+        .btn-sofa {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 0.78rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-sofa:hover { background: #1d4ed8; }
+
+        /* BARRA DE LINK DIRETO (FINALIZADOS, EM BREVE OU F1) */
+        .link-direto-box {
+            display: flex;
+            gap: 8px;
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 14px;
+        }
+        .link-direto-box input {
+            flex: 1;
+            min-width: 0;
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #fff;
+            padding: 9px 12px;
+            border-radius: 7px;
+            font-size: 15px;
+        }
+        .btn-enviar-link {
+            background: #10b981;
+            color: #042f2e;
+            border: none;
+            padding: 0 16px;
+            border-radius: 7px;
+            font-weight: 900;
+            font-size: 0.78rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-enviar-link:hover { background: #34d399; }
+
+        /* ABAS DE ESPORTES */
+        .tabs-esportes {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 6px;
+            margin-bottom: 12px;
+        }
+        .tab-esp {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            color: #94a3b8;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 800;
+            font-size: 0.78rem;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: 0.2s;
+        }
+        .tab-esp.ativo { background: #2563eb; color: #fff; border-color: #3b82f6; }
+        .tab-esp[data-esp="basquete"].ativo { background: #ea580c; border-color: #f97316; }
+        .tab-esp[data-esp="nfl"].ativo { background: #dc2626; border-color: #ef4444; }
+        .tab-esp[data-esp="f1"].ativo { background: #e10600; border-color: #ff2a24; }
+
+        .busca-bar { margin-bottom: 16px; }
+        .busca-bar input {
+            width: 100%;
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        /* GRID DE JOGOS AO VIVO */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+            gap: 10px;
+        }
+        .card {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-left: 4px solid #ef4444;
+            border-radius: 10px;
+            padding: 12px;
+            cursor: pointer;
+            transition: 0.15s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .card:hover { border-color: #3b82f6; background: #162038; transform: translateY(-2px); }
+        .card:active { transform: scale(0.98); }
+
+        .torneio {
+            font-size: 0.68rem;
+            color: #94a3b8;
+            font-weight: 800;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .torneio span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .badge-live { color: #ef4444; font-weight: 900; flex-shrink: 0; }
+
+        .time {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 6px 0;
+            font-weight: 700;
+            font-size: 0.92rem;
+        }
+        .time-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .time-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .time img {
+            width: 22px; height: 22px; object-fit: contain;
+            background: #fff; border-radius: 50%; padding: 1px; flex-shrink: 0;
+        }
+
+        /* PAINEL FÓRMULA 1 */
+        .f1-panel {
+            background: #0f172a;
+            border: 1px solid #e10600;
+            border-radius: 12px;
+            padding: 16px;
+        }
+        .f1-panel h3 { margin-top: 0; color: #ff4d4d; font-size: 1rem; }
+        .f1-atalhos { display: flex; flex-wrap: wrap; gap: 8px; }
+        .btn-f1 {
+            background: #1e293b; border: 1px solid #334155; color: #fff;
+            padding: 9px 14px; border-radius: 8px; font-weight: 800; font-size: 0.78rem; cursor: pointer;
+        }
+        .btn-f1:hover { background: #e10600; border-color: #ff2a24; }
+
+        #toast {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: #10b981; color: #042f2e; font-weight: 900; padding: 10px 20px;
+            border-radius: 25px; font-size: 0.85rem; box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+            display: none; z-index: 9999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="topo-bar">
+            <h2><span class="dot-live"></span> Jogos Ao Vivo</h2>
+            <button class="btn-sofa" onclick="enviarUrl('https://www.sofascore.com/pt/')">Abrir Sofascore</button>
+        </div>
+
+        <!-- CAMPO PARA COLAR LINK DE JOGO FINALIZADO, EM BREVE OU FÓRMULA 1 -->
+        <div class="link-direto-box">
+            <input type="text" id="input-url-direta" placeholder="Jogo finalizado, futuro ou F1? Cole o link aqui...">
+            <button class="btn-enviar-link" onclick="enviarLinkColado()">ABRIR LINK</button>
+        </div>
+
+        <!-- ABAS DE MODALIDADE -->
+        <div class="tabs-esportes">
+            <button class="tab-esp ativo" data-esp="todos" onclick="mudarEsporte('todos', this)">Todos (<span id="cnt-todos">0</span>)</button>
+            <button class="tab-esp" data-esp="futebol" onclick="mudarEsporte('futebol', this)">Futebol (<span id="cnt-futebol">0</span>)</button>
+            <button class="tab-esp" data-esp="basquete" onclick="mudarEsporte('basquete', this)">Basquete (<span id="cnt-basquete">0</span>)</button>
+            <button class="tab-esp" data-esp="nfl" onclick="mudarEsporte('nfl', this)">NFL (<span id="cnt-nfl">0</span>)</button>
+            <button class="tab-esp" data-esp="f1" onclick="mudarEsporte('f1', this)">Fórmula 1</button>
+        </div>
+
+        <!-- CAMPO DE BUSCA -->
+        <div class="busca-bar" id="barra-busca">
+            <input type="text" id="busca" placeholder="Filtrar time ou campeonato ao vivo..." oninput="renderizar()">
+        </div>
+
+        <!-- LISTA DE JOGOS -->
+        <div id="area-conteudo">
+            <div class="grid">Buscando jogos ao vivo...</div>
+        </div>
+    </div>
+
+    <div id="toast">Enviado para o placar!</div>
+
+    <script>
+        let todosJogos = [];
+        let esporteAtivo = 'todos';
+
+        function mostrarToast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.style.display = 'block';
+            setTimeout(() => { t.style.display = 'none'; }, 2500);
+        }
+
+        async function enviarUrl(url) {
+            if (!url) return;
+            await fetch('/api/trocar_jogo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url })
+            });
+            mostrarToast('Enviado para o Chrome dedicado!');
+            if (url === 'https://www.sofascore.com/pt/') {
+                setTimeout(carregarJogos, 2500);
+            }
+        }
+
+        function enviarLinkColado() {
+            const inp = document.getElementById('input-url-direta');
+            const val = inp.value.trim();
+            if (!val) return;
+            enviarUrl(val);
+            inp.value = '';
+        }
+
+        function mudarEsporte(esp, btn) {
+            esporteAtivo = esp;
+            document.querySelectorAll('.tab-esp').forEach(b => b.classList.remove('ativo'));
+            btn.classList.add('ativo');
+
+            const barraBusca = document.getElementById('barra-busca');
+            if (esp === 'f1') {
+                barraBusca.style.display = 'none';
+                renderizarF1();
+            } else {
+                barraBusca.style.display = 'block';
+                renderizar();
+            }
+        }
+
+        function renderizarF1() {
+            document.getElementById('area-conteudo').innerHTML = `
+                <div class="f1-panel">
+                    <h3>Fórmula 1 - Link Direto e Atalhos</h3>
+                    <p style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 12px;">
+                        Cole o link da corrida/treino do <strong>formula1.com</strong> na barra verde acima ou acesse a temporada 2026:
+                    </p>
+                    <div class="f1-atalhos">
+                        <button class="btn-f1" onclick="enviarUrl('https://www.formula1.com/en/results/2026/races')">Corridas 2026</button>
+                        <button class="btn-f1" onclick="enviarUrl('https://www.formula1.com/en/results/2026/drivers')">Pilotos 2026</button>
+                        <button class="btn-f1" onclick="enviarUrl('https://www.formula1.com/en/results/2026/team')">Construtores 2026</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function atualizarContadores() {
+            document.getElementById('cnt-todos').innerText = todosJogos.length;
+            document.getElementById('cnt-futebol').innerText = todosJogos.filter(j => j.esporte === 'futebol').length;
+            document.getElementById('cnt-basquete').innerText = todosJogos.filter(j => j.esporte === 'basquete').length;
+            document.getElementById('cnt-nfl').innerText = todosJogos.filter(j => j.esporte === 'nfl').length;
+        }
+
+        async function carregarJogos() {
+            if (esporteAtivo === 'f1') return;
+            try {
+                const res = await fetch('/api/jogos');
+                todosJogos = await res.json();
+                atualizarContadores();
+                renderizar();
+            } catch (e) {
+                document.getElementById('area-conteudo').innerHTML = '<div style="color:#f87171;">Erro ao conectar no scraper.py.</div>';
+            }
+        }
+
+        function renderizar() {
+            if (esporteAtivo === 'f1') return;
+            const termo = document.getElementById('busca').value.toLowerCase();
+
+            const filtrados = todosJogos.filter(j => {
+                if (esporteAtivo !== 'todos' && j.esporte !== esporteAtivo) return false;
+                return (
+                    j.time1.toLowerCase().includes(termo) ||
+                    j.time2.toLowerCase().includes(termo) ||
+                    j.torneio.toLowerCase().includes(termo)
+                );
+            });
+
+            if (filtrados.length === 0) {
+                document.getElementById('area-conteudo').innerHTML = '<div style="color:#94a3b8; padding: 20px; text-align:center;">Nenhum jogo ao vivo encontrado no momento.</div>';
+                return;
+            }
+
+            document.getElementById('area-conteudo').innerHTML = `<div class="grid">` + filtrados.map(j => `
+                <div class="card" onclick="enviarUrl('${j.url}')">
+                    <div class="torneio">
+                        <span>${j.torneio}</span>
+                        <span class="badge-live">${j.status}</span>
+                    </div>
+                    <div class="time">
+                        <div class="time-info"><img src="${j.logo1}" onerror="this.style.display='none'"><span>${j.time1}</span></div>
+                        <span>${j.placar1}</span>
+                    </div>
+                    <div class="time">
+                        <div class="time-info"><img src="${j.logo2}" onerror="this.style.display='none'"><span>${j.time2}</span></div>
+                        <span>${j.placar2}</span>
+                    </div>
+                </div>
+            `).join('') + `</div>`;
+        }
+
+        carregarJogos();
+        setInterval(carregarJogos, 15000);
+    </script>
+</body>
+</html>
