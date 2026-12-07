@@ -1066,6 +1066,20 @@ def extrair_dados_espn_nfl():
                     rotulo_div = abreviar_divisao_nfl(rotulo_bruto)
                     
                     linhas = []
+                    if entries and isinstance(entries, list):
+                        def chave_ordenacao_divisao(entry):
+                            st = {str(s.get('name', '')).lower(): s.get('value', 0) for s in entry.get('stats', [])}
+                            # Tenta usar o rank/seed oficial da divisão da ESPN primeiro
+                            div_seed = float(st.get('divisionseed') or st.get('playoffseed') or 99)
+                            win_pct = float(st.get('winpercent') or st.get('pct') or 0)
+                            pt_diff = float(st.get('pointdifferential') or st.get('differential') or 0)
+                            return (div_seed, -win_pct, -pt_diff)
+
+                    entries = sorted(entries, key=chave_ordenacao_divisao)
+                    
+                    rotulo_bruto = f"{prefixo} {nome_atual}".strip()
+                    rotulo_div = abreviar_divisao_nfl(rotulo_bruto)
+                    
                     for idx, e in enumerate(entries):
                         tm = e.get('team', {})
                         t_id = str(tm.get('id', ''))
