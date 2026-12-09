@@ -28,6 +28,7 @@ let historicoOutrosJogos = {};
 let lastPlacarState = "";
 let lastPainelState = "";
 let lastTabelaState = "";
+let ultimoPlacarAnuladoTime = 0;
 
 
 
@@ -321,9 +322,12 @@ function dispararAlertaGolExterno(dados) {
     timerAlertaExterno = setTimeout(() => { container.innerHTML = ''; }, 7500);
 }
 
+let cooldownOutrosJogos = {};
+
 function verificarGolsOutrosJogos(listaOutros, timePrincipalCasa, timePrincipalFora) {
     if (!listaOutros || !Array.isArray(listaOutros)) return;
     const tCasa = (timePrincipalCasa || "").toLowerCase(), tFora = (timePrincipalFora || "").toLowerCase();
+    const agora = Date.now();
 
     listaOutros.forEach(jogo => {
         const id = jogo.id, p1 = parseInt(jogo.placar1), p2 = parseInt(jogo.placar2);
@@ -334,61 +338,36 @@ function verificarGolsOutrosJogos(listaOutros, timePrincipalCasa, timePrincipalF
 
         if (!historicoOutrosJogos[id]) {
             historicoOutrosJogos[id] = { p1: p1, p2: p2 };
-        } else {
-            const ant = historicoOutrosJogos[id];
+            return;
+        }
 
-            // Gol válido (placar subiu)
-            if (p1 > ant.p1) {
-                dispararAlertaGolExterno({
-                    badgeTexto: "⚽ GOL!",
-                    timeGol: jogo.time1,
-                    logoGol: jogo.logo1,
-                    time1: jogo.time1,
-                    placar1: p1,
-                    time2: jogo.time2,
-                    placar2: p2,
-                    tempo: jogo.status || 'AO VIVO'
-                });
-            } else if (p2 > ant.p2) {
-                dispararAlertaGolExterno({
-                    badgeTexto: "⚽ GOL!",
-                    timeGol: jogo.time2,
-                    logoGol: jogo.logo2,
-                    time1: jogo.time1,
-                    placar1: p1,
-                    time2: jogo.time2,
-                    placar2: p2,
-                    tempo: jogo.status || 'AO VIVO'
-                });
-            }
-            // Gol anulado pelo VAR (placar diminuiu)
-            else if (p1 < ant.p1) {
-                dispararAlertaGolExterno({
-                    badgeTexto: "🚫 GOL ANULADO!",
-                    timeGol: jogo.time1,
-                    logoGol: jogo.logo1,
-                    time1: jogo.time1,
-                    placar1: p1,
-                    time2: jogo.time2,
-                    placar2: p2,
-                    tempo: jogo.status || 'AO VIVO'
-                });
-            } else if (p2 < ant.p2) {
-                dispararAlertaGolExterno({
-                    badgeTexto: "🚫 GOL ANULADO!",
-                    timeGol: jogo.time2,
-                    logoGol: jogo.logo2,
-                    time1: jogo.time1,
-                    placar1: p1,
-                    time2: jogo.time2,
-                    placar2: p2,
-                    tempo: jogo.status || 'AO VIVO'
-                });
-            }
+        const ant = historicoOutrosJogos[id];
+        if (p1 === ant.p1 && p2 === ant.p2) return;
 
+        // Ignora oscilações de cache do Sofascore se o mesmo placar já foi notificado nos últimos 20s
+        const chavePlacar = `${id}_${p1}_${p2}`;
+        if (cooldownOutrosJogos[chavePlacar] && (agora - cooldownOutrosJogos[chavePlacar] < 20000)) {
             historicoOutrosJogos[id].p1 = p1;
             historicoOutrosJogos[id].p2 = p2;
+            return;
         }
+
+        if (p1 > ant.p1) {
+            cooldownOutrosJogos[chavePlacar] = agora;
+            dispararAlertaGolExterno({ badgeTexto: "⚽ GOL!", timeGol: jogo.time1, logoGol: jogo.logo1, time1: jogo.time1, placar1: p1, time2: jogo.time2, placar2: p2, tempo: jogo.status || 'AO VIVO' });
+        } else if (p2 > ant.p2) {
+            cooldownOutrosJogos[chavePlacar] = agora;
+            dispararAlertaGolExterno({ badgeTexto: "⚽ GOL!", timeGol: jogo.time2, logoGol: jogo.logo2, time1: jogo.time1, placar1: p1, time2: jogo.time2, placar2: p2, tempo: jogo.status || 'AO VIVO' });
+        } else if (p1 < ant.p1) {
+            cooldownOutrosJogos[chavePlacar] = agora;
+            dispararAlertaGolExterno({ badgeTexto: "🚫 GOL ANULADO!", timeGol: jogo.time1, logoGol: jogo.logo1, time1: jogo.time1, placar1: p1, time2: jogo.time2, placar2: p2, tempo: jogo.status || 'AO VIVO' });
+        } else if (p2 < ant.p2) {
+            cooldownOutrosJogos[chavePlacar] = agora;
+            dispararAlertaGolExterno({ badgeTexto: "🚫 GOL ANULADO!", timeGol: jogo.time2, logoGol: jogo.logo2, time1: jogo.time1, placar1: p1, time2: jogo.time2, placar2: p2, tempo: jogo.status || 'AO VIVO' });
+        }
+
+        historicoOutrosJogos[id].p1 = p1;
+        historicoOutrosJogos[id].p2 = p2;
     });
 }
 
@@ -824,8 +803,7 @@ function aplicarNaTela(d) {
             verificarGolsOutrosJogos(jg.outros_jogos, jg.timeCasa, jg.timeFora);
         }
 
-        // 1. CHECAGEM DE GOLS / PONTOS
-        // 1. CHECAGEM DE GOLS / PONTOS E GOLS ANULADOS
+        // 1. CHECAGEM DE GOLS / PONTOS E GOLS ANULADOS (BLINDADO CONTRA OSCILAÇÃO DE CACHE)
         let aC = parseInt(jg.placarCasa), aF = parseInt(jg.placarFora);
         let cancC = jg.golsCanceladosCasa || 0;
         let cancF = jg.golsCanceladosFora || 0;
@@ -838,24 +816,31 @@ function aplicarNaTela(d) {
             if (placarSalvoFora === null) { placarSalvoFora = aF; localStorage.setItem('placarFora', aF); }
 
             let dC = aC - placarSalvoCasa, dF = aF - placarSalvoFora, agora = Date.now();
+            
+            // Detecta anulação pelo contador oficial do VAR ou queda de placar
             let novoCancC = (cancC > golsCanceladosSalvosCasa) || (jg.esporte === "futebol" && dC < 0);
             let novoCancF = (cancF > golsCanceladosSalvosFora) || (jg.esporte === "futebol" && dF < 0);
 
-            if ((novoCancC || novoCancF) && (agora - ultimoAlertaTime > 6000)) {
-                if (jg.esporte === "futebol") {
+            if (novoCancC || novoCancF) {
+                if (jg.esporte === "futebol" && (agora - ultimoAlertaTime > 6000)) {
                     if (novoCancC) dispararEvento(`GOL ANULADO (${jg.timeCasa})!`, "tema-vermelho", true, jg.logoCasa);
                     else dispararEvento(`GOL ANULADO (${jg.timeFora})!`, "tema-vermelho", true, jg.logoFora);
                     ultimoAlertaTime = agora;
+                    ultimoPlacarAnuladoTime = agora; // Bloqueia falso alerta de gol por 20s caso o cache oscile
                 }
             } else if ((dC > 0 || dF > 0) && (agora - ultimoAlertaTime > 6000)) {
+                // Só dispara gol se não houve uma anulação nos últimos 20 segundos
                 if (jg.esporte === "futebol") {
-                    if (dC > 0) dispararEvento(`GOOOOOOL ${jg.timeCasa}!`, "tema-gol", true, jg.logoCasa);
-                    else dispararEvento(`GOOOOOOL ${jg.timeFora}!`, "tema-gol", true, jg.logoFora);
+                    if (agora - ultimoPlacarAnuladoTime > 20000) {
+                        if (dC > 0) dispararEvento(`GOOOOOOL ${jg.timeCasa}!`, "tema-gol", true, jg.logoCasa);
+                        else dispararEvento(`GOOOOOOL ${jg.timeFora}!`, "tema-gol", true, jg.logoFora);
+                        ultimoAlertaTime = agora;
+                    }
                 } else if (jg.esporte === "nfl") {
                     if (dC >= 6 || dF >= 6) dispararEvento("TOUCHDOWN!", "tema-td");
                     else if (dC === 3 || dF === 3) dispararEvento("FIELD GOAL!", "tema-fg");
+                    ultimoAlertaTime = agora;
                 }
-                ultimoAlertaTime = agora;
             }
 
             placarSalvoCasa = aC; placarSalvoFora = aF;
