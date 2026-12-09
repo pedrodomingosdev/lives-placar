@@ -251,13 +251,6 @@ function dispararEvento(texto, classeTema, usaImg = false, logoSrc = "") {
     const img = document.getElementById('img-anim');
     document.getElementById('texto-anim').innerText = texto;
 
-    if (texto.includes("GOL ANULADO")) {
-        audioBipExterno.pause();
-        audioBipExterno.currentTime = 0;
-        audioBipExterno.volume = 0.6;
-        audioBipExterno.play().catch(e => console.log("Áudio bloqueado: ", e));
-    }
-
     if (usaImg && logoSrc && logoSrc.trim() !== "") {
         img.src = logoSrc; img.style.display = 'block';
     } else {
