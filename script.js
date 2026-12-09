@@ -200,7 +200,7 @@ window.addEventListener('keydown', (e) => {
     }
     else if (tecla === 'g') {
         if (modalidadeAtual !== 'futebol') return;
-        const logo = dadosPartidaAtual ? (dadosPartidaAtual.logoCasa || "") : "";
+        const logo = dadosPartidaAtual ? ("") : "";
         dispararEvento("GOOOOOOL!", "tema-gol", Boolean(logo), logo);
     }
     else if (tecla === 'o') {
@@ -272,12 +272,40 @@ function dispararEvento(texto, classeTema, usaImg = false, logoSrc = "") {
 }
 
 let timerAlertaExterno = null;
+let audioBipExterno = null;
+
 function dispararAlertaGolExterno(dados) {
     const container = document.getElementById('container-alerta-externo');
     if (!container) return;
     if (timerAlertaExterno) clearTimeout(timerAlertaExterno);
 
     const badgeTexto = dados.badgeTexto || "⚽ GOL!";
+    const tocarSom = badgeTexto.includes("GOL!"); // Toca tanto em "⚽ GOL!" quanto em "🚫 GOL ANULADO!"
+
+    if (tocarSom) {
+        try {
+            if (!audioBipExterno) {
+                audioBipExterno = document.createElement('video');
+                audioBipExterno.src = 'alerta_var.mp4';
+                audioBipExterno.preload = 'auto';
+                audioBipExterno.style.display = 'none';
+                document.body.appendChild(audioBipExterno);
+
+                audioBipExterno.addEventListener('timeupdate', () => {
+                    if (audioBipExterno.currentTime >= 3.0) {
+                        audioBipExterno.pause();
+                        audioBipExterno.currentTime = 0;
+                    }
+                });
+            }
+
+            audioBipExterno.pause();
+            audioBipExterno.currentTime = 0;
+            audioBipExterno.volume = 0.6;
+            audioBipExterno.play().catch(e => console.log("Áudio bloqueado:", e));
+        } catch (e) {}
+    }
+
     const classeEsporte = (dados.esporte === 'basquete') ? 'basquete' : '';
 
     container.innerHTML = `
@@ -295,7 +323,6 @@ function dispararAlertaGolExterno(dados) {
 
     timerAlertaExterno = setTimeout(() => { container.innerHTML = ''; }, 7500);
 }
-
 function verificarGolsOutrosJogos(listaOutros, timePrincipalCasa, timePrincipalFora) {
     if (!listaOutros || !Array.isArray(listaOutros)) return;
     const tCasa = (timePrincipalCasa || "").toLowerCase(), tFora = (timePrincipalFora || "").toLowerCase();
