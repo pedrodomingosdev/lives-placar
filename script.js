@@ -214,15 +214,14 @@ window.addEventListener('keydown', (e) => {
         const p1 = parseInt(j.placar1) || 0;
         const p2 = parseInt(j.placar2) || 0;
 
-        let timeDestaque = j.time1, logoDestaque = j.logo1;
-        if (p2 > p1) { timeDestaque = j.time2; logoDestaque = j.logo2; }
-
         const badge = (modalidadeAtual === 'basquete') ? "🏀 RODADA" : "⚽ RODADA";
 
         dispararAlertaGolExterno({
             badgeTexto: badge,
-            timeGol: timeDestaque,
-            logoGol: logoDestaque,
+            timeGol: '',
+            logoGol: '',
+            logo1: j.logo1,
+            logo2: j.logo2,
             time1: j.time1,
             placar1: p1,
             time2: j.time2,
@@ -290,19 +289,35 @@ function dispararAlertaGolExterno(dados) {
 
     const classeEsporte = (dados.esporte === 'basquete') ? 'basquete' : '';
 
+    // Se vierem as duas logos (tecla O), coloca cada uma ao lado do seu time; senão, usa a logoGol única
+    const temDuasLogos = Boolean(dados.logo1 || dados.logo2);
+    const htmlLogoUnica = (!temDuasLogos && dados.logoGol)
+        ? `<img src="${dados.logoGol}" class="logo-alerta-gol" onerror="this.style.display='none'">`
+        : '';
+    const htmlTimeGol = dados.timeGol
+        ? `<span class="time-gol-destaque" title="${dados.timeGol}">${dados.timeGol}</span>`
+        : '';
+    const htmlLogo1 = (temDuasLogos && dados.logo1)
+        ? `<img src="${dados.logo1}" class="logo-alerta-gol" style="width:16px; height:16px; padding:1px;" onerror="this.style.display='none'">`
+        : '';
+    const htmlLogo2 = (temDuasLogos && dados.logo2)
+        ? `<img src="${dados.logo2}" class="logo-alerta-gol" style="width:16px; height:16px; padding:1px;" onerror="this.style.display='none'">`
+        : '';
+
     container.innerHTML = `
                 <div class="notificacao-gol-externo ${classeEsporte}">
                     <span class="badge-gol-pulsar">${badgeTexto}</span>
-                    <img src="${dados.logoGol}" class="logo-alerta-gol" onerror="this.style.display='none'">
-                    <span class="time-gol-destaque" title="${dados.timeGol}">${dados.timeGol}</span>
+                    ${htmlLogoUnica}
+                    ${htmlTimeGol}
                     <div class="placar-alerta-caixa">
+                        ${htmlLogo1}
                         <span class="nome-time-min" title="${dados.time1}">${dados.time1}</span>
                         <span>${dados.placar1} - ${dados.placar2}</span>
                         <span class="nome-time-min" title="${dados.time2}">${dados.time2}</span>
+                        ${htmlLogo2}
                     </div>
                     <span class="tempo-alerta">(${dados.tempo})</span>
                 </div>`;
-
     timerAlertaExterno = setTimeout(() => { container.innerHTML = ''; }, 7500);
 }
 
@@ -321,53 +336,53 @@ function verificarGolsOutrosJogos(listaOutros, timePrincipalCasa, timePrincipalF
             historicoOutrosJogos[id] = { p1: p1, p2: p2 };
         } else {
             const ant = historicoOutrosJogos[id];
-            
+
             // Gol válido (placar subiu)
             if (p1 > ant.p1) {
-                dispararAlertaGolExterno({ 
-                    badgeTexto: "⚽ GOL!", 
-                    timeGol: jogo.time1, 
-                    logoGol: jogo.logo1, 
-                    time1: jogo.time1, 
-                    placar1: p1, 
-                    time2: jogo.time2, 
-                    placar2: p2, 
-                    tempo: jogo.status || 'AO VIVO' 
+                dispararAlertaGolExterno({
+                    badgeTexto: "⚽ GOL!",
+                    timeGol: jogo.time1,
+                    logoGol: jogo.logo1,
+                    time1: jogo.time1,
+                    placar1: p1,
+                    time2: jogo.time2,
+                    placar2: p2,
+                    tempo: jogo.status || 'AO VIVO'
                 });
             } else if (p2 > ant.p2) {
-                dispararAlertaGolExterno({ 
-                    badgeTexto: "⚽ GOL!", 
-                    timeGol: jogo.time2, 
-                    logoGol: jogo.logo2, 
-                    time1: jogo.time1, 
-                    placar1: p1, 
-                    time2: jogo.time2, 
-                    placar2: p2, 
-                    tempo: jogo.status || 'AO VIVO' 
+                dispararAlertaGolExterno({
+                    badgeTexto: "⚽ GOL!",
+                    timeGol: jogo.time2,
+                    logoGol: jogo.logo2,
+                    time1: jogo.time1,
+                    placar1: p1,
+                    time2: jogo.time2,
+                    placar2: p2,
+                    tempo: jogo.status || 'AO VIVO'
                 });
-            } 
+            }
             // Gol anulado pelo VAR (placar diminuiu)
             else if (p1 < ant.p1) {
-                dispararAlertaGolExterno({ 
-                    badgeTexto: "🚫 GOL ANULADO!", 
-                    timeGol: jogo.time1, 
-                    logoGol: jogo.logo1, 
-                    time1: jogo.time1, 
-                    placar1: p1, 
-                    time2: jogo.time2, 
-                    placar2: p2, 
-                    tempo: jogo.status || 'AO VIVO' 
+                dispararAlertaGolExterno({
+                    badgeTexto: "🚫 GOL ANULADO!",
+                    timeGol: jogo.time1,
+                    logoGol: jogo.logo1,
+                    time1: jogo.time1,
+                    placar1: p1,
+                    time2: jogo.time2,
+                    placar2: p2,
+                    tempo: jogo.status || 'AO VIVO'
                 });
             } else if (p2 < ant.p2) {
-                dispararAlertaGolExterno({ 
-                    badgeTexto: "🚫 GOL ANULADO!", 
-                    timeGol: jogo.time2, 
-                    logoGol: jogo.logo2, 
-                    time1: jogo.time1, 
-                    placar1: p1, 
-                    time2: jogo.time2, 
-                    placar2: p2, 
-                    tempo: jogo.status || 'AO VIVO' 
+                dispararAlertaGolExterno({
+                    badgeTexto: "🚫 GOL ANULADO!",
+                    timeGol: jogo.time2,
+                    logoGol: jogo.logo2,
+                    time1: jogo.time1,
+                    placar1: p1,
+                    time2: jogo.time2,
+                    placar2: p2,
+                    tempo: jogo.status || 'AO VIVO'
                 });
             }
 
