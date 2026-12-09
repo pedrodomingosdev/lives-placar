@@ -1461,24 +1461,30 @@
         }
 
         .col-tab-pos {
-            width: 42px;
+            width: 48px;
+            min-width: 48px;
             font-weight: 900;
-            text-align: center;
+            text-align: left;
+            padding-left: 6px !important;
         }
 
         .pos-container {
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 3px;
+            justify-content: flex-start;
+            gap: 4px;
+            white-space: nowrap;
         }
 
         .var-pos {
+            min-width: 22px;
             font-size: 0.60rem;
             font-weight: 900;
             line-height: 1;
             display: inline-flex;
             align-items: center;
+            justify-content: flex-start;
+            white-space: nowrap;
         }
 
         .var-subiu {
@@ -1500,10 +1506,12 @@
             align-items: center;
             justify-content: center;
             width: 20px;
+            min-width: 20px;
             height: 19px;
             border-radius: 4px;
             font-size: 0.72rem;
             font-weight: 900;
+            flex-shrink: 0;
         }
 
         /* CORES DE ALTO CONTRASTE */

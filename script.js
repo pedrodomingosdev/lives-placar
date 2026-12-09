@@ -17,6 +17,8 @@ let painelAberto = false;
 let dadosPartidaAtual = null;
 let vermelhosSalvosCasa = null;
 let vermelhosSalvosFora = null;
+let golsCanceladosSalvosCasa = null;
+let golsCanceladosSalvosFora = null;
 
 let alerta2MinQ2 = false;
 let alerta2MinQ4 = false;
@@ -26,6 +28,8 @@ let historicoOutrosJogos = {};
 let lastPlacarState = "";
 let lastPainelState = "";
 let lastTabelaState = "";
+
+
 
 let tabelaAberta = false;
 const btnTabela = document.getElementById('btn-tabela');
@@ -234,6 +238,11 @@ window.addEventListener('keydown', (e) => {
         const logo = dadosPartidaAtual ? ("") : "";
         dispararEvento("CARTÃO VERMELHO!", "tema-vermelho", Boolean(logo), logo);
     }
+    else if (tecla === 'a') {
+        if (modalidadeAtual !== 'futebol') return;
+        const logo = dadosPartidaAtual ? ("") : "";
+        dispararEvento("GOL ANULADO!", "tema-vermelho", Boolean(logo), logo);
+    }
 });
 
 function dispararEvento(texto, classeTema, usaImg = false, logoSrc = "") {
@@ -302,12 +311,58 @@ function verificarGolsOutrosJogos(listaOutros, timePrincipalCasa, timePrincipalF
             historicoOutrosJogos[id] = { p1: p1, p2: p2 };
         } else {
             const ant = historicoOutrosJogos[id];
+            
+            // Gol válido (placar subiu)
             if (p1 > ant.p1) {
-                dispararAlertaGolExterno({ timeGol: jogo.time1, logoGol: jogo.logo1, time1: jogo.time1, placar1: p1, time2: jogo.time2, placar2: p2, tempo: jogo.status || 'AO VIVO' });
+                dispararAlertaGolExterno({ 
+                    badgeTexto: "⚽ GOL!", 
+                    timeGol: jogo.time1, 
+                    logoGol: jogo.logo1, 
+                    time1: jogo.time1, 
+                    placar1: p1, 
+                    time2: jogo.time2, 
+                    placar2: p2, 
+                    tempo: jogo.status || 'AO VIVO' 
+                });
             } else if (p2 > ant.p2) {
-                dispararAlertaGolExterno({ timeGol: jogo.time2, logoGol: jogo.logo2, time1: jogo.time1, placar1: p1, time2: jogo.time2, placar2: p2, tempo: jogo.status || 'AO VIVO' });
+                dispararAlertaGolExterno({ 
+                    badgeTexto: "⚽ GOL!", 
+                    timeGol: jogo.time2, 
+                    logoGol: jogo.logo2, 
+                    time1: jogo.time1, 
+                    placar1: p1, 
+                    time2: jogo.time2, 
+                    placar2: p2, 
+                    tempo: jogo.status || 'AO VIVO' 
+                });
+            } 
+            // Gol anulado pelo VAR (placar diminuiu)
+            else if (p1 < ant.p1) {
+                dispararAlertaGolExterno({ 
+                    badgeTexto: "🚫 GOL ANULADO!", 
+                    timeGol: jogo.time1, 
+                    logoGol: jogo.logo1, 
+                    time1: jogo.time1, 
+                    placar1: p1, 
+                    time2: jogo.time2, 
+                    placar2: p2, 
+                    tempo: jogo.status || 'AO VIVO' 
+                });
+            } else if (p2 < ant.p2) {
+                dispararAlertaGolExterno({ 
+                    badgeTexto: "🚫 GOL ANULADO!", 
+                    timeGol: jogo.time2, 
+                    logoGol: jogo.logo2, 
+                    time1: jogo.time1, 
+                    placar1: p1, 
+                    time2: jogo.time2, 
+                    placar2: p2, 
+                    tempo: jogo.status || 'AO VIVO' 
+                });
             }
-            historicoOutrosJogos[id].p1 = p1; historicoOutrosJogos[id].p2 = p2;
+
+            historicoOutrosJogos[id].p1 = p1;
+            historicoOutrosJogos[id].p2 = p2;
         }
     });
 }
@@ -468,6 +523,8 @@ async function buscarDadosServidor() {
                 window.usuarioEscolheuGrupo = false;
                 vermelhosSalvosCasa = null;
                 vermelhosSalvosFora = null;
+                golsCanceladosSalvosCasa = null;
+                golsCanceladosSalvosFora = null;
 
                 const containerAlerta = document.getElementById('container-alerta-externo');
                 if (containerAlerta) containerAlerta.innerHTML = '';
@@ -743,13 +800,29 @@ function aplicarNaTela(d) {
         }
 
         // 1. CHECAGEM DE GOLS / PONTOS
+        // 1. CHECAGEM DE GOLS / PONTOS E GOLS ANULADOS
         let aC = parseInt(jg.placarCasa), aF = parseInt(jg.placarFora);
+        let cancC = jg.golsCanceladosCasa || 0;
+        let cancF = jg.golsCanceladosFora || 0;
+
+        if (golsCanceladosSalvosCasa === null) golsCanceladosSalvosCasa = cancC;
+        if (golsCanceladosSalvosFora === null) golsCanceladosSalvosFora = cancF;
+
         if (!isNaN(aC) && !isNaN(aF)) {
             if (placarSalvoCasa === null) { placarSalvoCasa = aC; localStorage.setItem('placarCasa', aC); }
             if (placarSalvoFora === null) { placarSalvoFora = aF; localStorage.setItem('placarFora', aF); }
 
             let dC = aC - placarSalvoCasa, dF = aF - placarSalvoFora, agora = Date.now();
-            if ((dC > 0 || dF > 0) && (agora - ultimoAlertaTime > 6000)) {
+            let novoCancC = (cancC > golsCanceladosSalvosCasa) || (jg.esporte === "futebol" && dC < 0);
+            let novoCancF = (cancF > golsCanceladosSalvosFora) || (jg.esporte === "futebol" && dF < 0);
+
+            if ((novoCancC || novoCancF) && (agora - ultimoAlertaTime > 6000)) {
+                if (jg.esporte === "futebol") {
+                    if (novoCancC) dispararEvento(`GOL ANULADO (${jg.timeCasa})!`, "tema-vermelho", true, jg.logoCasa);
+                    else dispararEvento(`GOL ANULADO (${jg.timeFora})!`, "tema-vermelho", true, jg.logoFora);
+                    ultimoAlertaTime = agora;
+                }
+            } else if ((dC > 0 || dF > 0) && (agora - ultimoAlertaTime > 6000)) {
                 if (jg.esporte === "futebol") {
                     if (dC > 0) dispararEvento(`GOOOOOOL ${jg.timeCasa}!`, "tema-gol", true, jg.logoCasa);
                     else dispararEvento(`GOOOOOOL ${jg.timeFora}!`, "tema-gol", true, jg.logoFora);
@@ -759,9 +832,12 @@ function aplicarNaTela(d) {
                 }
                 ultimoAlertaTime = agora;
             }
+
             placarSalvoCasa = aC; placarSalvoFora = aF;
             localStorage.setItem('placarCasa', aC); localStorage.setItem('placarFora', aF);
         }
+        golsCanceladosSalvosCasa = cancC;
+        golsCanceladosSalvosFora = cancF;
 
         // 2. CHECAGEM DE CARTÃO VERMELHO
         if (jg.esporte === "futebol") {

@@ -2024,9 +2024,27 @@ def atualizar_placar():
                 player_info = p.get("player", {})
                 estatisticas = p.get("statistics", {})
                 p_id = player_info.get("id")
-                gols_marcados = sum(1 for inc in incidents_data if inc.get("incidentType") == "goal" and inc.get("incidentClass") != "ownGoal" and inc.get("player", {}).get("id") == p_id)
+                
+                # Gols válidos (garante que não está marcado como rescindido/cancelado)
+                gols_marcados = sum(
+                    1 for inc in incidents_data 
+                    if inc.get("incidentType") == "goal" 
+                    and inc.get("incidentClass") not in ["ownGoal", "cancelled"] 
+                    and not inc.get("rescinded", False)
+                    and inc.get("player", {}).get("id") == p_id
+                )
+                
+                # Gols cancelados / anulados (via VAR ou incidente de gol rescindido)
+                gols_cancelados = sum(
+                    1 for inc in incidents_data 
+                    if inc.get("player", {}).get("id") == p_id and (
+                        (inc.get("incidentType") == "varDecision" and inc.get("incidentClass") in ["goalNotAwarded", "disallowedGoal"]) or
+                        (inc.get("incidentType") == "goal" and (inc.get("incidentClass") == "cancelled" or inc.get("rescinded", False)))
+                    )
+                )
+
                 gols_contra = sum(1 for inc in incidents_data if inc.get("incidentType") == "goal" and inc.get("incidentClass") == "ownGoal" and inc.get("player", {}).get("id") == p_id)
-                assistencias = sum(1 for inc in incidents_data if inc.get("incidentType") == "goal" and inc.get("assist1", {}).get("id") == p_id)
+                assistencias = sum(1 for inc in incidents_data if inc.get("incidentType") == "goal" and not inc.get("rescinded", False) and inc.get("assist1", {}).get("id") == p_id)
                 amarelo = any(inc.get("incidentType") == "card" and inc.get("incidentClass") == "yellow" and inc.get("player", {}).get("id") == p_id for inc in incidents_data)
                 vermelho = any(inc.get("incidentType") == "card" and inc.get("incidentClass") in ["red", "yellowRed"] and inc.get("player", {}).get("id") == p_id for inc in incidents_data)
                 sub_out = next((inc for inc in incidents_data if inc.get("incidentType") == "substitution" and inc.get("playerOut", {}).get("id") == p_id), None)
@@ -2039,7 +2057,6 @@ def atualizar_placar():
                     and inc.get("player", {}).get("id") == sub_in_id
                     for inc in incidents_data
                 ) if sub_in_id else False
-                
                 
                 nacionalidade = player_info.get("country", {}).get("alpha2", "").lower()
                 correcoes_bandeiras = {"en": "gb-eng", "sx": "gb-sct", "sc": "gb-sct", "wa": "gb-wls", "wl": "gb-wls", "ni": "gb-nir"}
@@ -2058,6 +2075,7 @@ def atualizar_placar():
                     "isSelecao": is_selecao, "logoClube": logo_clube, "nomeClube": nome_clube,
                     "foto": f"https://api.sofascore.app/api/v1/player/{p_id}/image" if p_id else "",
                     "rating": rating, "gol": gols_marcados > 0, "gols_count": gols_marcados,
+                    "gol_cancelado": gols_cancelados > 0, "gols_cancelados_count": gols_cancelados,
                     "gol_contra": gols_contra > 0, "gols_contra_count": gols_contra,
                     "assist": assistencias > 0, "assists_count": assistencias,
                     "amarelo": amarelo, "vermelho": vermelho, "sub_vermelho": sub_vermelho,
@@ -2419,7 +2437,23 @@ def atualizar_placar():
                     matamata_fases.append({ "fase": "Disputa de 3º Lugar", "jogos": confrontos_3lugar })
                 if confrontos_principais:
                     matamata_fases.append({ "fase": nome_fase, "jogos": confrontos_principais })
-                
+                    
+                        
+        gols_cancelados_casa = sum(
+            1 for inc in incidents_data
+            if inc.get("isHome") is True and (
+                (inc.get("incidentType") == "varDecision" and inc.get("incidentClass") in ["goalNotAwarded", "disallowedGoal"]) or
+                (inc.get("incidentType") == "goal" and (inc.get("incidentClass") == "cancelled" or inc.get("rescinded", False)))
+            )
+        )
+        gols_cancelados_fora = sum(
+            1 for inc in incidents_data
+            if inc.get("isHome") is False and (
+                (inc.get("incidentType") == "varDecision" and inc.get("incidentClass") in ["goalNotAwarded", "disallowedGoal"]) or
+                (inc.get("incidentType") == "goal" and (inc.get("incidentClass") == "cancelled" or inc.get("rescinded", False)))
+            )
+        )
+
         jogo = [{
             "esporte": esporte, "timeCasa": time_casa, "logoCasa": logo_casa, "formacaoCasa": formacao_casa,
             "escalacaoCasa": esc_casa, "placarCasa": placar_casa, "timeFora": time_fora, "logoFora": logo_fora,
@@ -2430,7 +2464,9 @@ def atualizar_placar():
             "outros_jogos": outros_jogos,
             "tabela": tabela_classificacao,
             "grupos": tabelas_grupos,
-            "matamata": matamata_fases
+            "matamata": matamata_fases,
+            "golsCanceladosCasa": gols_cancelados_casa,
+            "golsCanceladosFora": gols_cancelados_fora,
         }]
             
         jogo_final = cachear_todas_imagens(driver, jogo)
