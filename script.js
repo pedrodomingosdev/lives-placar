@@ -251,14 +251,11 @@ function dispararEvento(texto, classeTema, usaImg = false, logoSrc = "") {
     const img = document.getElementById('img-anim');
     document.getElementById('texto-anim').innerText = texto;
 
-    if (texto.includes("GOOOOOOL")) {
-        let audio = new Audio('alertaGOL.mp3');
-        audio.volume = 0.5;
-        audio.play().catch(e => console.log("Áudio bloqueado: ", e));
-    } else if (texto.includes("TOUCHDOWN")) {
-        let audio = new Audio('alertaTOUCHDOWN.mp3');
-        audio.volume = 0.5;
-        audio.play().catch(e => console.log("Áudio bloqueado: ", e));
+    if (texto.includes("GOL ANULADO")) {
+        audioBipExterno.pause();
+        audioBipExterno.currentTime = 0;
+        audioBipExterno.volume = 0.6;
+        audioBipExterno.play().catch(e => console.log("Áudio bloqueado: ", e));
     }
 
     if (usaImg && logoSrc && logoSrc.trim() !== "") {
@@ -272,7 +269,15 @@ function dispararEvento(texto, classeTema, usaImg = false, logoSrc = "") {
 }
 
 let timerAlertaExterno = null;
-let audioBipExterno = null;
+const audioBipExterno = new Audio('alerta.mp3');
+audioBipExterno.preload = 'auto';
+
+audioBipExterno.addEventListener('timeupdate', () => {
+    if (audioBipExterno.currentTime >= 3.0) {
+        audioBipExterno.pause();
+        audioBipExterno.currentTime = 0;
+    }
+});
 
 function dispararAlertaGolExterno(dados) {
     const container = document.getElementById('container-alerta-externo');
@@ -280,30 +285,14 @@ function dispararAlertaGolExterno(dados) {
     if (timerAlertaExterno) clearTimeout(timerAlertaExterno);
 
     const badgeTexto = dados.badgeTexto || "⚽ GOL!";
-    const tocarSom = badgeTexto.includes("GOL!"); // Toca tanto em "⚽ GOL!" quanto em "🚫 GOL ANULADO!"
+    const textoUpper = badgeTexto.toUpperCase();
+    const tocarSom = textoUpper.includes("GOL") || textoUpper.includes("ANULADO");
 
     if (tocarSom) {
-        try {
-            if (!audioBipExterno) {
-                audioBipExterno = document.createElement('video');
-                audioBipExterno.src = 'alerta_var.mp4';
-                audioBipExterno.preload = 'auto';
-                audioBipExterno.style.display = 'none';
-                document.body.appendChild(audioBipExterno);
-
-                audioBipExterno.addEventListener('timeupdate', () => {
-                    if (audioBipExterno.currentTime >= 3.0) {
-                        audioBipExterno.pause();
-                        audioBipExterno.currentTime = 0;
-                    }
-                });
-            }
-
-            audioBipExterno.pause();
-            audioBipExterno.currentTime = 0;
-            audioBipExterno.volume = 0.6;
-            audioBipExterno.play().catch(e => console.log("Áudio bloqueado:", e));
-        } catch (e) {}
+        audioBipExterno.pause();
+        audioBipExterno.currentTime = 0;
+        audioBipExterno.volume = 0.6;
+        audioBipExterno.play().catch(err => console.warn("Erro ao tocar áudio:", err));
     }
 
     const classeEsporte = (dados.esporte === 'basquete') ? 'basquete' : '';
@@ -323,6 +312,7 @@ function dispararAlertaGolExterno(dados) {
 
     timerAlertaExterno = setTimeout(() => { container.innerHTML = ''; }, 7500);
 }
+
 function verificarGolsOutrosJogos(listaOutros, timePrincipalCasa, timePrincipalFora) {
     if (!listaOutros || !Array.isArray(listaOutros)) return;
     const tCasa = (timePrincipalCasa || "").toLowerCase(), tFora = (timePrincipalFora || "").toLowerCase();
