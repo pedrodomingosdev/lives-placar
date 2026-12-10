@@ -1406,13 +1406,18 @@ def extrair_outros_jogos_sofascore(esporte, match_id_tela, target_unique_id):
             minuto = (ev.get("time", {}).get("initial", 0) // 60) + ((agora_sec - ev["time"]["currentPeriodStartTimestamp"]) // 60)
             if 0 <= minuto <= 130: tempo_str = f"{minuto}'"
 
+        st_desc = str(ev.get("status", {}).get("description", "")).upper()
+        st_type = str(ev.get("status", {}).get("type", "")).lower()
+        var_ativo = ("VAR" in st_desc) or ("var" in st_type)
+
         jogos_filtrados.append({
             "id": str(ev.get("id")), "slug": ev.get("slug", ""),
             "time1": ev.get("homeTeam", {}).get("shortName") or ev.get("homeTeam", {}).get("name", ""),
             "logo1": f"https://api.sofascore.app/api/v1/team/{id1}/image" if id1 else "", "placar1": p1,
             "time2": ev.get("awayTeam", {}).get("shortName") or ev.get("awayTeam", {}).get("name", ""),
             "logo2": f"https://api.sofascore.app/api/v1/team/{id2}/image" if id2 else "", "placar2": p2,
-            "status": tempo_str, "torneio": ev.get("tournament", {}).get("name", "")
+            "status": tempo_str, "torneio": ev.get("tournament", {}).get("name", ""),
+            "var_ativo": var_ativo
         })
 
     return jogos_filtrados
@@ -2453,6 +2458,25 @@ def atualizar_placar():
                 (inc.get("incidentType") == "goal" and (inc.get("incidentClass") == "cancelled" or inc.get("rescinded", False)))
             )
         )
+        
+        # Checagem de VAR / Possibilidade de Pênalti
+        var_penalti_casa = False
+        var_penalti_fora = False
+
+        if isinstance(incidents_data, list):
+            for inc in incidents_data:
+                tipo = str(inc.get("incidentType", "")).lower()
+                classe = str(inc.get("incidentClass", "")).lower()
+                
+                # O Sofascore envia 'penaltyCheck' enquanto o VAR analisa o possível pênalti
+                if tipo == "vardecision" and "penalty" in classe and "not" not in classe:
+                    # Verifica se o incidente é recente (ex: aconteceu nos últimos 2 minutos do jogo) ou ainda está em revisão
+                    is_confirmed = inc.get("confirmed", True)
+                    if not is_confirmed or classe == "penaltycheck":
+                        if inc.get("isHome") is True:
+                            var_penalti_casa = True
+                        elif inc.get("isHome") is False:
+                            var_penalti_fora = True
 
         jogo = [{
             "esporte": esporte, "timeCasa": time_casa, "logoCasa": logo_casa, "formacaoCasa": formacao_casa,
@@ -2467,6 +2491,8 @@ def atualizar_placar():
             "matamata": matamata_fases,
             "golsCanceladosCasa": gols_cancelados_casa,
             "golsCanceladosFora": gols_cancelados_fora,
+            "varPenaltiCasa": var_penalti_casa,
+            "varPenaltiFora": var_penalti_fora,
         }]
             
         jogo_final = cachear_todas_imagens(driver, jogo)
