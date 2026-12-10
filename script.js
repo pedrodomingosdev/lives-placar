@@ -21,6 +21,8 @@ let golsCanceladosSalvosCasa = null;
 let golsCanceladosSalvosFora = null;
 let varPenaltiAtivoCasa = false;
 let varPenaltiAtivoFora = false;
+let varPenConfirmadoSalvoC = null, varPenConfirmadoSalvoF = null;
+let varPenNegadoSalvoC = null, varPenNegadoSalvoF = null;
 
 let alerta2MinQ2 = false;
 let alerta2MinQ4 = false;
@@ -552,6 +554,10 @@ async function buscarDadosServidor() {
                 golsCanceladosSalvosFora = null;
                 varPenaltiAtivoCasa = false;
                 varPenaltiAtivoFora = false;
+                varPenConfirmadoSalvoC = null;
+                varPenConfirmadoSalvoF = null;
+                varPenNegadoSalvoC = null;
+                varPenNegadoSalvoF = null;
 
                 const containerAlerta = document.getElementById('container-alerta-externo');
                 if (containerAlerta) containerAlerta.innerHTML = '';
@@ -891,6 +897,41 @@ function aplicarNaTela(d) {
 
             varPenaltiAtivoCasa = penVarC;
             varPenaltiAtivoFora = penVarF;
+        }
+
+        // DECISÃO FINAL DO VAR SOBRE O PÊNALTI
+        if (jg.esporte === "futebol") {
+            let confC = jg.varPenaltiConfirmadoCasa || 0;
+            let confF = jg.varPenaltiConfirmadoFora || 0;
+            let negC = jg.varPenaltiNegadoCasa || 0;
+            let negF = jg.varPenaltiNegadoFora || 0;
+
+            if (varPenConfirmadoSalvoC === null) varPenConfirmadoSalvoC = confC;
+            if (varPenConfirmadoSalvoF === null) varPenConfirmadoSalvoF = confF;
+            if (varPenNegadoSalvoC === null) varPenNegadoSalvoC = negC;
+            if (varPenNegadoSalvoF === null) varPenNegadoSalvoF = negF;
+
+            let agoraDecisao = Date.now();
+            if (agoraDecisao - ultimoAlertaTime > 6000) {
+                if (confC > varPenConfirmadoSalvoC) {
+                    dispararEvento(`PÊNALTI ${jg.timeCasa}!`, "tema-verde", true, jg.logoCasa);
+                    ultimoAlertaTime = agoraDecisao;
+                } else if (confF > varPenConfirmadoSalvoF) {
+                    dispararEvento(`PÊNALTI ${jg.timeFora}!`, "tema-verde", true, jg.logoFora);
+                    ultimoAlertaTime = agoraDecisao;
+                } else if (negC > varPenNegadoSalvoC) {
+                    dispararEvento(`SEM PÊNALTI ${jg.timeCasa}!`, "tema-vermelho", true, jg.logoCasa);
+                    ultimoAlertaTime = agoraDecisao;
+                } else if (negF > varPenNegadoSalvoF) {
+                    dispararEvento(`SEM PÊNALTI ${jg.timeFora}!`, "tema-vermelho", true, jg.logoFora);
+                    ultimoAlertaTime = agoraDecisao;
+                }
+            }
+
+            varPenConfirmadoSalvoC = confC;
+            varPenConfirmadoSalvoF = confF;
+            varPenNegadoSalvoC = negC;
+            varPenNegadoSalvoF = negF;
         }
 
         // 2. CHECAGEM DE CARTÃO VERMELHO

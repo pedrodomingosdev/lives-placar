@@ -2462,21 +2462,26 @@ def atualizar_placar():
         # Checagem de VAR / Possibilidade de Pênalti
         var_penalti_casa = False
         var_penalti_fora = False
+        var_penalti_confirmado_casa = 0
+        var_penalti_confirmado_fora = 0
+        var_penalti_negado_casa = 0
+        var_penalti_negado_fora = 0
 
         if isinstance(incidents_data, list):
             for inc in incidents_data:
                 tipo = str(inc.get("incidentType", "")).lower()
                 classe = str(inc.get("incidentClass", "")).lower()
-                
-                # O Sofascore envia 'penaltyCheck' enquanto o VAR analisa o possível pênalti
-                if tipo == "vardecision" and "penalty" in classe and "not" not in classe:
-                    # Verifica se o incidente é recente (ex: aconteceu nos últimos 2 minutos do jogo) ou ainda está em revisão
-                    is_confirmed = inc.get("confirmed", True)
-                    if not is_confirmed or classe == "penaltycheck":
-                        if inc.get("isHome") is True:
-                            var_penalti_casa = True
-                        elif inc.get("isHome") is False:
-                            var_penalti_fora = True
+                is_home = inc.get("isHome")
+
+                if tipo == "vardecision":
+                    if classe == "penaltyawarded":
+                        if is_home is True: var_penalti_confirmado_casa += 1
+                        elif is_home is False: var_penalti_confirmado_fora += 1
+                    elif classe == "penaltynotawarded":
+                        if is_home is True: var_penalti_negado_casa += 1
+                        elif is_home is False: var_penalti_negado_fora += 1
+                            
+        
 
         jogo = [{
             "esporte": esporte, "timeCasa": time_casa, "logoCasa": logo_casa, "formacaoCasa": formacao_casa,
@@ -2493,6 +2498,10 @@ def atualizar_placar():
             "golsCanceladosFora": gols_cancelados_fora,
             "varPenaltiCasa": var_penalti_casa,
             "varPenaltiFora": var_penalti_fora,
+            "varPenaltiConfirmadoCasa": var_penalti_confirmado_casa,
+            "varPenaltiConfirmadoFora": var_penalti_confirmado_fora,
+            "varPenaltiNegadoCasa": var_penalti_negado_casa,
+            "varPenaltiNegadoFora": var_penalti_negado_fora,
         }]
             
         jogo_final = cachear_todas_imagens(driver, jogo)

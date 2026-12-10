@@ -1150,6 +1150,10 @@
             background: linear-gradient(90deg, #1d4ed8, #0284c7);
         }
 
+        .tema-verde {
+            background: linear-gradient(90deg, #04a74d, #02c72d);
+        }
+
         .tema-quarto-basq {
             background: linear-gradient(90deg, #ea580c, #c2410c);
             font-size: 2.2rem;
